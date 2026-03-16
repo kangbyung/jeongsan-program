@@ -77,9 +77,102 @@
         }
         .data-table input:focus { border-color: #00d2ff; outline: none; background: rgba(0,210,255,0.1); }
         
-        .table-container { max-height: 600px; overflow: auto; }
+        .table-container {
+            max-height: 600px;
+            overflow: auto;
+            position: relative;
+            overscroll-behavior: contain;
+        }
+        .table-container .data-table { border-collapse: separate; border-spacing: 0; }
+        .table-container .data-table th {
+            background: #1f2a44;
+            z-index: 4;
+        }
         .positive { color: #51cf66; }
         .negative { color: #ff6b6b; }
+
+        /* 주문 테이블 드래그/스크롤 시 헤더 겹침 방지 */
+        #orderTableWrap { position: relative; overscroll-behavior: contain; }
+        #orderTableWrap .data-table { border-collapse: separate; border-spacing: 0; }
+        #orderTableWrap .data-table th {
+            background: #1f2a44;
+            z-index: 5;
+        }
+
+        /* 상품별수량 테이블 헤더 가림 방지 */
+        #productTableWrap { position: relative; overscroll-behavior: contain; }
+        #productTableWrap .data-table { border-collapse: separate; border-spacing: 0; }
+        #productTableWrap .data-table th {
+            background: #1f2a44;
+            z-index: 5;
+        }
+
+        /* 품번사전 테이블 헤더 가림 방지 */
+        #dictTableWrap { position: relative; overscroll-behavior: contain; }
+        #dictTableWrap .data-table { border-collapse: separate; border-spacing: 0; }
+        #dictTableWrap .data-table th {
+            background: #1f2a44;
+            z-index: 5;
+        }
+
+        /* 품명만들기 테이블 헤더 가림 방지 */
+        #nameTableWrap { position: relative; overscroll-behavior: contain; }
+        #nameTableWrap .data-table { border-collapse: separate; border-spacing: 0; }
+        #nameTableWrap .data-table th {
+            background: #1f2a44;
+            z-index: 5;
+        }
+        .name-compact { font-size: 0.78em; line-height: 1.35; }
+        .name-two-line {
+            display: block;
+            white-space: normal;
+            word-break: break-word;
+            max-width: 360px;
+        }
+        .name-one-line {
+            display: block;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 360px;
+        }
+        .product-name-compact {
+            display: block;
+            font-size: 0.72em;
+            line-height: 1.3;
+            white-space: normal;
+            word-break: break-word;
+            max-width: 560px;
+        }
+        .product-code-wrap {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px;
+            max-width: 300px;
+        }
+        .product-code-btn {
+            background: rgba(0, 210, 255, 0.14);
+            border: 1px solid rgba(0, 210, 255, 0.45);
+            color: #b9f3ff;
+            border-radius: 6px;
+            padding: 3px 7px;
+            font-size: 0.72em;
+            cursor: pointer;
+        }
+        .product-code-btn:hover {
+            background: rgba(0, 210, 255, 0.28);
+        }
+        .product-code-empty {
+            color: #888;
+            font-size: 0.76em;
+        }
+        .url-link {
+            color: #7dd3fc;
+            font-size: 0.76em;
+            text-decoration: none;
+            white-space: nowrap;
+        }
+        .url-link:hover { text-decoration: underline; }
         
         .modal {
             display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
@@ -127,6 +220,8 @@
         <h2>📊 마진관리</h2>
         <button class="menu-item active" onclick="showPage('dashboard')">📈 대시보드</button>
         <button class="menu-item" onclick="showPage('orders')">📋 주문관리</button>
+        <button class="menu-item" onclick="showPage('returns')">↩️ 반품관리</button>
+        <button class="menu-item" onclick="showPage('cancels')">🚫 취소/재확인</button>
         <button class="menu-item" onclick="showPage('products')">📦 상품별수량</button>
         <button class="menu-item" onclick="showPage('품번사전')">📚 품번사전</button>
         <button class="menu-item" onclick="showPage('품명만들기')">🏷️ 품명만들기</button>
@@ -182,7 +277,10 @@
                 <h1>📋 주문관리</h1>
                 <div>
                     <button class="btn btn-success" onclick="recalculateAll()">🔄 전체 재계산</button>
-                    <button class="btn btn-primary" onclick="applyAutoConfirm()">✅ 자동 구매확정</button>
+                    <button class="btn btn-warning" onclick="downloadBackupJson()">💾 백업(JSON)</button>
+                    <button class="btn btn-secondary" onclick="openBackupFilePicker()">📂 백업복원</button>
+                    <button class="btn btn-secondary" onclick="showDataHealth()">🩺 데이터점검</button>
+                    <button class="btn btn-secondary" onclick="showSavedColumns()">🧾 저장컬럼 보기</button>
                 </div>
             </div>
             <div class="filter-bar">
@@ -198,10 +296,55 @@
             </div>
             <div class="card">
                 <h3>주문목록 (<span id="orderCount">0</span>건)</h3>
-                <div class="table-container">
+                <div class="table-container" id="orderTableWrap">
                     <table class="data-table">
-                        <thead><tr><th>날짜</th><th>쇼핑몰</th><th>주문번호</th><th>품번</th><th>상품명</th><th>결제액</th><th>매입가</th><th>순수마진</th><th>상태</th><th>작업</th></tr></thead>
+                        <thead><tr><th>출고완료일</th><th>쇼핑몰</th><th>URL</th><th>주문번호</th><th>품번</th><th>상품명</th><th>옵션</th><th>결제액</th><th>매입가</th><th>순수마진</th><th>상태</th><th>작업</th></tr></thead>
                         <tbody id="orderTable"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- 반품관리 -->
+        <div id="returns" class="page">
+            <div class="top-bar"><h1>↩️ 반품관리</h1></div>
+            <div class="filter-bar">
+                <input type="text" id="returnSearch" placeholder="🔍 검색..." onkeyup="renderReturns()">
+                <select id="returnStatus" onchange="renderReturns()">
+                    <option value="">전체상태</option>
+                    <option value="반품요청">반품요청</option>
+                    <option value="반품중">반품중</option>
+                    <option value="반품완료">반품완료</option>
+                </select>
+            </div>
+            <div class="card">
+                <h3>반품목록 (<span id="returnCount">0</span>건)</h3>
+                <div class="table-container" id="returnTableWrap">
+                    <table class="data-table">
+                        <thead><tr><th>날짜</th><th>쇼핑몰</th><th>URL</th><th>주문번호</th><th>품번</th><th>상품명</th><th>옵션</th><th>결제액</th><th>상태</th><th>작업</th></tr></thead>
+                        <tbody id="returnTable"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 취소/재확인관리 -->
+        <div id="cancels" class="page">
+            <div class="top-bar"><h1>🚫 취소/재확인관리</h1></div>
+            <div class="filter-bar">
+                <input type="text" id="cancelSearch" placeholder="🔍 검색..." onkeyup="renderCancels()">
+                <select id="cancelStatus" onchange="renderCancels()">
+                    <option value="">전체상태</option>
+                    <option value="취소완료">취소완료</option>
+                    <option value="주문재확인">주문재확인</option>
+                </select>
+            </div>
+            <div class="card">
+                <h3>취소/재확인 목록 (<span id="cancelCount">0</span>건)</h3>
+                <div class="table-container" id="cancelTableWrap">
+                    <table class="data-table">
+                        <thead><tr><th>날짜</th><th>쇼핑몰</th><th>URL</th><th>주문번호</th><th>품번</th><th>상품명</th><th>옵션</th><th>결제액</th><th>상태</th><th>작업</th></tr></thead>
+                        <tbody id="cancelTable"></tbody>
                     </table>
                 </div>
             </div>
@@ -212,11 +355,24 @@
             <div class="top-bar"><h1>📦 상품별 판매수량</h1></div>
             <div class="filter-bar">
                 <input type="text" id="productSearch" placeholder="🔍 상품명 검색..." onkeyup="renderProductSummary()">
+                <select id="productGroupMode" onchange="renderProductSummary()">
+                    <option value="nameOption">상품+옵션 기준</option>
+                    <option value="code">품번 기준 (옵션무시)</option>
+                </select>
+                <input type="number" id="productQtyMin" min="0" step="1" placeholder="총수량 ≥" oninput="renderProductSummary()">
+                <input type="number" id="productQtyMax" min="0" step="1" placeholder="총수량 ≤" oninput="renderProductSummary()">
+                <input type="number" id="productRevenueMin" min="0" step="1000" placeholder="총매출 ≥" oninput="renderProductSummary()">
+                <input type="number" id="productRevenueMax" min="0" step="1000" placeholder="총매출 ≤" oninput="renderProductSummary()">
+                <button class="btn btn-primary" id="productSortQtyDesc" onclick="setProductSort('qty','desc')">총수량↓</button>
+                <button class="btn btn-secondary" id="productSortQtyAsc" onclick="setProductSort('qty','asc')">총수량↑</button>
+                <button class="btn btn-secondary" id="productSortRevenueDesc" onclick="setProductSort('revenue','desc')">총매출↓</button>
+                <button class="btn btn-secondary" id="productSortRevenueAsc" onclick="setProductSort('revenue','asc')">총매출↑</button>
+                <button class="btn btn-secondary" onclick="resetProductFilters()">필터초기화</button>
             </div>
             <div class="card">
-                <div class="table-container">
+                <div class="table-container" id="productTableWrap">
                     <table class="data-table">
-                        <thead><tr><th>상품명</th><th>옵션</th><th>총수량</th><th>총매출</th><th>총마진</th></tr></thead>
+                        <thead id="productTableHead"><tr><th>상품명</th><th>옵션</th><th>품번</th><th>총수량</th><th>총매출</th><th>총마진</th></tr></thead>
                         <tbody id="productTable"></tbody>
                     </table>
                 </div>
@@ -233,9 +389,9 @@
                 <input type="text" id="dictSearch" placeholder="🔍 품번 검색..." onkeyup="renderDict()">
             </div>
             <div class="card">
-                <div class="table-container">
+                <div class="table-container" id="dictTableWrap">
                     <table class="data-table">
-                        <thead><tr><th>품번</th><th>매입가</th><th>등록상품명</th><th>작업</th></tr></thead>
+                        <thead><tr><th>품번</th><th>평균개당매입가</th><th>누적수량</th><th>신규개당매입가</th><th>신규수량</th><th>신규일자</th><th>메모</th><th>등록상품명</th><th>작업</th></tr></thead>
                         <tbody id="dictTable"></tbody>
                     </table>
                 </div>
@@ -268,9 +424,9 @@
                 </select>
             </div>
             <div class="card">
-                <div class="table-container">
+                <div class="table-container" id="nameTableWrap">
                     <table class="data-table">
-                        <thead><tr><th>상품명</th><th>등록상품명</th><th>옵션</th><th>품번</th><th>작업</th></tr></thead>
+                        <thead><tr><th>상품명</th><th>등록상품명</th><th>옵션</th><th>대표URL</th><th>품번</th><th>작업</th></tr></thead>
                         <tbody id="nameTable"></tbody>
                     </table>
                 </div>
@@ -311,6 +467,8 @@
         </div>
     </div>
     
+    <input type="file" id="backupFileInput" accept=".json,application/json" style="display:none" onchange="handleBackupFile(this.files[0])">
+
     <!-- 모달 -->
     <div class="modal" id="editModal">
         <div class="modal-content">
@@ -318,7 +476,7 @@
             <div id="modalBody"></div>
             <div style="margin-top:20px; text-align:right">
                 <button class="btn btn-secondary" onclick="closeModal()">취소</button>
-                <button class="btn btn-success" onclick="saveModal()">저장</button>
+                <button class="btn btn-success" id="modalSaveBtn" onclick="saveModal()">저장</button>
             </div>
         </div>
     </div>
@@ -341,11 +499,300 @@
         if (localStorage.getItem('품명만들기_v2')) {
             try { 품명만들기 = JSON.parse(localStorage.getItem('품명만들기_v2')); } catch(e) {}
         }
+        let 반품데이터 = [];
+        if (localStorage.getItem('반품데이터_v1')) {
+            try { 반품데이터 = JSON.parse(localStorage.getItem('반품데이터_v1')); } catch(e) {}
+        }
+        let 취소데이터 = [];
+        if (localStorage.getItem('취소데이터_v1')) {
+            try { 취소데이터 = JSON.parse(localStorage.getItem('취소데이터_v1')); } catch(e) {}
+        }
         
         let dailyChart, statusChart;
         let importedData = null;
+        let importedFileLabel = '';
         let currentEditIdx = null;
         let currentEditType = null;
+        let currentEditSource = 'main';
+        let currentAssignTarget = null;
+        let dictPendingInputs = {};
+        let productSortField = 'qty';
+        let productSortDirection = 'desc';
+
+        if (localStorage.getItem('dictPendingInputs_v1')) {
+            try {
+                const loadedPending = JSON.parse(localStorage.getItem('dictPendingInputs_v1'));
+                if (loadedPending && typeof loadedPending === 'object') dictPendingInputs = loadedPending;
+            } catch(e) {}
+        }
+
+        function getTodayLocalDate() {
+            const now = new Date();
+            const tzOffsetMs = now.getTimezoneOffset() * 60000;
+            return new Date(now.getTime() - tzOffsetMs).toISOString().slice(0, 10);
+        }
+
+        function getDefaultDictPending() {
+            return {newUnit: '', newQty: '', date: getTodayLocalDate(), memo: ''};
+        }
+
+        function normalizeDictPendingAll() {
+            const normalized = {};
+            Object.entries(dictPendingInputs || {}).forEach(([idx, pending]) => {
+                if (!pending || typeof pending !== 'object') return;
+                normalized[idx] = {
+                    newUnit: String(pending.newUnit ?? ''),
+                    newQty: String(pending.newQty ?? ''),
+                    date: String(pending.date || getTodayLocalDate()),
+                    memo: String(pending.memo ?? '')
+                };
+            });
+            dictPendingInputs = normalized;
+        }
+
+        function persistDictPendingData() {
+            normalizeDictPendingAll();
+            localStorage.setItem('dictPendingInputs_v1', JSON.stringify(dictPendingInputs));
+        }
+
+        function toSafeNumber(value, fallback = 0) {
+            const n = parseFloat(value);
+            return Number.isFinite(n) ? n : fallback;
+        }
+
+        function toSafeInt(value, fallback = 0) {
+            const n = parseInt(value, 10);
+            return Number.isFinite(n) ? n : fallback;
+        }
+
+        function normalizeDictEntry(entry) {
+            if (!entry || typeof entry !== 'object') return;
+            const avgUnit = Math.max(0, toSafeNumber(entry.매입가 ?? entry['개당매입가'], 0));
+            let qty = Math.max(0, toSafeInt(entry.누적수량, 0));
+            if (!qty && avgUnit > 0) qty = 1;
+
+            entry.매입가 = avgUnit;
+            entry['개당매입가'] = avgUnit;
+            entry.누적수량 = qty;
+            if (!Array.isArray(entry.평균반영이력)) entry.평균반영이력 = [];
+        }
+
+        function normalizeDictAll() {
+            (품번사전 || []).forEach(normalizeDictEntry);
+        }
+
+        function calcWeightedAverage(currentUnit, currentQty, newUnit, newQty) {
+            const totalQty = currentQty + newQty;
+            if (totalQty <= 0) return 0;
+            return ((currentUnit * currentQty) + (newUnit * newQty)) / totalQty;
+        }
+
+        function normalizeCode(code) {
+            return String(code || '').trim().toLowerCase();
+        }
+
+        function persistMainData() {
+            localStorage.setItem('mainData_v2', JSON.stringify(mainData));
+        }
+
+        function persistReturnData() {
+            localStorage.setItem('반품데이터_v1', JSON.stringify(반품데이터));
+        }
+
+        function persistCancelData() {
+            localStorage.setItem('취소데이터_v1', JSON.stringify(취소데이터));
+        }
+
+        function persistDictData() {
+            normalizeDictAll();
+            localStorage.setItem('품번사전_v2', JSON.stringify(품번사전));
+        }
+
+        function normalizeNameEntry(entry) {
+            if (!entry || typeof entry !== 'object') return;
+            const code = String(entry.품명 || entry.품번 || '').trim();
+            entry.품명 = code;
+            entry.품번 = code;
+            entry.상품명 = String(entry.상품명 || '').trim();
+            entry.등록상품명 = String(entry.등록상품명 || '').trim();
+            entry.옵션명 = String(entry.옵션명 || '').trim();
+        }
+
+        function normalizeNameAll() {
+            (품명만들기 || []).forEach(normalizeNameEntry);
+        }
+
+        function persistNameData() {
+            normalizeNameAll();
+            localStorage.setItem('품명만들기_v2', JSON.stringify(품명만들기));
+        }
+
+        function normalizeOrderNo(orderNo) {
+            return String(orderNo || '').trim().split(' ')[0];
+        }
+
+        function isReturnStatus(status) {
+            const text = String(status || '').trim();
+            if (!text) return false;
+            return text.includes('반품요청') || text.includes('반품중') || text.includes('반품완료') || text.includes('반품');
+        }
+
+        function isDeliveredStatus(status) {
+            const t = String(status || '').trim();
+            return t.includes('배송완료') || t.includes('구매확정');
+        }
+
+        function isCancelStatus(status) {
+            const t = String(status || '').trim();
+            return t.includes('취소완료') || t.includes('주문재확인');
+        }
+
+        function dedupeRowsByOrderKeepLatest(rows) {
+            const byOrder = new Map();
+            const noOrderRows = [];
+
+            (rows || []).forEach(row => {
+                const key = normalizeOrderNo(row?.쇼핑몰주문번호);
+                if (!key) {
+                    noOrderRows.push(row);
+                    return;
+                }
+
+                if (!byOrder.has(key)) {
+                    byOrder.set(key, row);
+                    return;
+                }
+
+                const prev = byOrder.get(key);
+                const prevIsReturn = isReturnStatus(prev?.주문상태);
+                const currIsReturn = isReturnStatus(row?.주문상태);
+                const prevIsCancel = isCancelStatus(prev?.주문상태);
+                const currIsCancel = isCancelStatus(row?.주문상태);
+
+                // 우선순위: 반품 > 취소/재확인 > 일반
+                if (currIsReturn) { byOrder.set(key, row); return; }
+                if (prevIsReturn) return;
+                if (currIsCancel) { byOrder.set(key, row); return; }
+                if (prevIsCancel) return;
+
+                byOrder.set(key, row);
+            });
+
+            return [...byOrder.values(), ...noOrderRows];
+        }
+
+        function removeDeliveredRowsIfReturnExists(rows) {
+            const specialOrderNos = new Set();
+            (rows || []).forEach(row => {
+                const key = normalizeOrderNo(row?.쇼핑몰주문번호);
+                if (!key) return;
+                if (isReturnStatus(row?.주문상태) || isCancelStatus(row?.주문상태)) specialOrderNos.add(key);
+            });
+
+            let removedCount = 0;
+            const nextRows = (rows || []).filter(row => {
+                const key = normalizeOrderNo(row?.쇼핑몰주문번호);
+                if (!key) return true;
+                if (!isDeliveredStatus(row?.주문상태)) return true;
+                const keep = !specialOrderNos.has(key);
+                if (!keep) removedCount++;
+                return keep;
+            });
+
+            return {rows: nextRows, removedCount};
+        }
+
+        function splitReturnRows(rows) {
+            const normalRows = [];
+            const returnRows = [];
+            (rows || []).forEach(row => {
+                if (isReturnStatus(row?.주문상태)) returnRows.push(row);
+                else normalRows.push(row);
+            });
+            return {normalRows, returnRows};
+        }
+
+        function splitCancelRows(rows) {
+            const normalRows = [];
+            const cancelRows = [];
+            (rows || []).forEach(row => {
+                if (isCancelStatus(row?.주문상태)) cancelRows.push(row);
+                else normalRows.push(row);
+            });
+            return {normalRows, cancelRows};
+        }
+
+        function rebuildOrderStores(importRows = []) {
+            const sourceRows = [...(mainData || []), ...(반품데이터 || []), ...(취소데이터 || []), ...(importRows || [])];
+            const deduped = dedupeRowsByOrderKeepLatest(sourceRows);
+            const replacedCount = Math.max(0, sourceRows.length - deduped.length);
+
+            const removedDeliveryResult = removeDeliveredRowsIfReturnExists(deduped);
+            const splitReturns = splitReturnRows(removedDeliveryResult.rows);
+            const splitCancels = splitCancelRows(splitReturns.normalRows);
+
+            mainData = splitCancels.normalRows;
+            반품데이터 = splitReturns.returnRows;
+            취소데이터 = splitCancels.cancelRows;
+
+            persistMainData();
+            persistReturnData();
+            persistCancelData();
+
+            return {
+                replacedCount,
+                removedDelivered: removedDeliveryResult.removedCount,
+                mainCount: mainData.length,
+                returnCount: 반품데이터.length,
+                cancelCount: 취소데이터.length
+            };
+        }
+
+        function replaceCodeAcrossAllData(oldCode, newCode, options = {}) {
+            const oldKey = normalizeCode(oldCode);
+            const nextCode = String(newCode || '').trim();
+            const nextKey = normalizeCode(nextCode);
+            const includeDict = options.includeDict !== false;
+            const skipDictIndex = Number.isInteger(options.skipDictIndex) ? options.skipDictIndex : null;
+            const result = {orders: 0, names: 0, dict: 0};
+
+            if (!oldKey || !nextKey || oldKey === nextKey) return result;
+
+            mainData.forEach(r => {
+                if (normalizeCode(r.품번 || '') !== oldKey) return;
+                r.품번 = nextCode;
+                result.orders++;
+            });
+
+            품명만들기.forEach(r => {
+                if (normalizeCode(r.품명 || r.품번 || '') !== oldKey) return;
+                r.품명 = nextCode;
+                r.품번 = nextCode;
+                result.names++;
+            });
+
+            if (includeDict) {
+                품번사전.forEach((entry, idx) => {
+                    if (skipDictIndex != null && idx === skipDictIndex) return;
+                    if (normalizeCode(entry.품번 || entry['품명'] || '') !== oldKey) return;
+                    entry.품번 = nextCode;
+                    if (Object.prototype.hasOwnProperty.call(entry, '품명')) entry['품명'] = nextCode;
+                    normalizeDictEntry(entry);
+                    result.dict++;
+                });
+            }
+
+            if (result.orders > 0) persistMainData();
+            if (result.names > 0) persistNameData();
+            if (includeDict && result.dict > 0) persistDictData();
+
+            return result;
+        }
+
+        normalizeDictAll();
+        normalizeDictPendingAll();
+        normalizeNameAll();
+        rebuildOrderStores();
         
         // 유틸리티 함수
         function showPage(pageId) {
@@ -356,14 +803,32 @@
             
             if (pageId === 'dashboard') updateDashboard();
             if (pageId === 'orders') renderOrders();
+            if (pageId === 'returns') renderReturns();
+            if (pageId === 'cancels') renderCancels();
             if (pageId === 'products') renderProductSummary();
             if (pageId === '품번사전') renderDict();
             if (pageId === '품명만들기') renderNames();
         }
         
         function formatNum(n) { return '₩' + Math.round(n || 0).toLocaleString(); }
-        function getDate(row) { return row.구매확정일?.substring(0,10) || row.배송완료일?.substring(0,10) || ''; }
+        function getDate(row) { return row.출고완료일?.substring(0,10) || row.구매확정일?.substring(0,10) || row.배송완료일?.substring(0,10) || ''; }
         function getProduct(row) { return (row.등록상품명 || row.온라인상품명 || '').substring(0, 40); }
+        function getOrderProductText(row) { return String(row.등록상품명 || row.온라인상품명 || '').trim(); }
+
+        function shortenUrl(url, maxLen = 28) {
+            const text = String(url || '').trim();
+            if (!text) return '';
+            const noProtocol = text.replace(/^https?:\/\//i, '');
+            if (noProtocol.length <= maxLen) return noProtocol;
+            return noProtocol.slice(0, maxLen - 1) + '...';
+        }
+
+        function toLinkUrl(url) {
+            const text = String(url || '').trim();
+            if (!text) return '';
+            if (/^https?:\/\//i.test(text)) return text;
+            return 'https://' + text;
+        }
         
         // 옵션에서 사이즈(숫자) 제외하고 추출
         function extractOptionWithoutSize(option) {
@@ -465,27 +930,465 @@
                 const matchStatus = !status || (r.주문상태 || '').includes(status);
                 const matchDate = (!start || d >= start) && (!end || d <= end);
                 return matchSearch && matchStatus && matchDate;
+            }).sort((a, b) => {
+                const da = getDate(a) || '';
+                const db = getDate(b) || '';
+                if (db > da) return 1;
+                if (db < da) return -1;
+                return 0;
             });
             
             document.getElementById('orderCount').textContent = filtered.length.toLocaleString();
-            document.getElementById('orderTable').innerHTML = filtered.slice(0, 500).map(r => {
+            document.getElementById('orderTable').innerHTML = filtered.map(r => {
                 const idx = mainData.indexOf(r);
                 const pc = (parseFloat(r.순수마진) || 0) >= 0 ? 'positive' : 'negative';
+                const rawUrl = String(r.쇼핑몰상품URL || '').trim();
+                const productText = getOrderProductText(r);
+                const optionText = String(r.옵션 || '').trim();
                 return `<tr>
-                    <td>${getDate(r)}</td><td>${r.쇼핑몰 || ''}</td><td>${r.쇼핑몰주문번호 || ''}</td>
-                    <td>${r.품번 || ''}</td><td>${getProduct(r)}...</td><td>${formatNum(r.결제액)}</td>
+                    <td>${getDate(r)}</td>
+                    <td>${r.쇼핑몰 || ''}</td>
+                    <td>${rawUrl ? `<a class="url-link" href="${escapeHtml(toLinkUrl(rawUrl))}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(rawUrl)}">${escapeHtml(shortenUrl(rawUrl, 24))}</a>` : '-'}</td>
+                    <td>${r.쇼핑몰주문번호 || ''}</td>
+                    <td>${r.품번 || ''}</td>
+                    <td><div class="name-compact name-two-line" title="${escapeHtml(productText)}">${escapeHtml(productText || '-')}</div></td>
+                    <td><div class="name-compact name-one-line" title="${escapeHtml(optionText)}">${escapeHtml(optionText || '-')}</div></td>
+                    <td>${formatNum(r.결제액)}</td>
                     <td>${formatNum(r.매입가)}</td><td class="${pc}">${formatNum(r.순수마진)}</td>
                     <td>${r.주문상태 || ''}</td>
-                    <td><button class="btn btn-secondary" onclick="editOrder(${idx})" style="padding:5px 10px">편집</button></td>
+                    <td>
+                        <button class="btn btn-secondary" onclick="editOrder(${idx})" style="padding:5px 10px; margin-right:6px">편집</button>
+                        <button class="btn btn-danger" onclick="deleteMainRow(${idx})" style="padding:5px 10px">삭제</button>
+                    </td>
                 </tr>`;
             }).join('');
         }
+
+        function renderReturns() {
+            const searchEl = document.getElementById('returnSearch');
+            const statusEl = document.getElementById('returnStatus');
+            if (!searchEl || !statusEl) return;
+
+            const search = searchEl.value.toLowerCase();
+            const status = statusEl.value;
+
+            const filtered = (반품데이터 || []).filter(r => {
+                const matchSearch = !search || JSON.stringify(r).toLowerCase().includes(search);
+                const matchStatus = !status || String(r.주문상태 || '').includes(status);
+                return matchSearch && matchStatus;
+            });
+
+            document.getElementById('returnCount').textContent = filtered.length.toLocaleString();
+            document.getElementById('returnTable').innerHTML = filtered.map(r => {
+                const idx = 반품데이터.indexOf(r);
+                const rawUrl = String(r.쇼핑몰상품URL || '').trim();
+                const productText = getOrderProductText(r);
+                const optionText = String(r.옵션 || '').trim();
+                return `<tr>
+                    <td>${getDate(r)}</td>
+                    <td>${r.쇼핑몰 || ''}</td>
+                    <td>${rawUrl ? `<a class="url-link" href="${escapeHtml(toLinkUrl(rawUrl))}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(rawUrl)}">${escapeHtml(shortenUrl(rawUrl, 24))}</a>` : '-'}</td>
+                    <td>${r.쇼핑몰주문번호 || ''}</td>
+                    <td>${r.품번 || ''}</td>
+                    <td><div class="name-compact name-two-line" title="${escapeHtml(productText)}">${escapeHtml(productText || '-')}</div></td>
+                    <td><div class="name-compact name-one-line" title="${escapeHtml(optionText)}">${escapeHtml(optionText || '-')}</div></td>
+                    <td>${formatNum(r.결제액)}</td>
+                    <td>${r.주문상태 || ''}</td>
+                    <td>
+                        <button class="btn btn-secondary" onclick="editOrder(${idx}, 'return')" style="padding:5px 10px; margin-right:6px">편집</button>
+                        <button class="btn btn-danger" onclick="deleteReturnRow(${idx})" style="padding:5px 10px">삭제</button>
+                    </td>
+                </tr>`;
+            }).join('');
+        }
+
+        function renderCancels() {
+            const searchEl = document.getElementById('cancelSearch');
+            const statusEl = document.getElementById('cancelStatus');
+            if (!searchEl || !statusEl) return;
+
+            const search = searchEl.value.toLowerCase();
+            const status = statusEl.value;
+
+            const filtered = (취소데이터 || []).filter(r => {
+                const matchSearch = !search || JSON.stringify(r).toLowerCase().includes(search);
+                const matchStatus = !status || String(r.주문상태 || '').includes(status);
+                return matchSearch && matchStatus;
+            });
+
+            document.getElementById('cancelCount').textContent = filtered.length.toLocaleString();
+            document.getElementById('cancelTable').innerHTML = filtered.map(r => {
+                const idx = 취소데이터.indexOf(r);
+                const rawUrl = String(r.쇼핑몰상품URL || '').trim();
+                const productText = getOrderProductText(r);
+                const optionText = String(r.옵션 || '').trim();
+                return `<tr>
+                    <td>${getDate(r)}</td>
+                    <td>${r.쇼핑몰 || ''}</td>
+                    <td>${rawUrl ? `<a class="url-link" href="${escapeHtml(toLinkUrl(rawUrl))}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(rawUrl)}">${escapeHtml(shortenUrl(rawUrl, 24))}</a>` : '-'}</td>
+                    <td>${r.쇼핑몰주문번호 || ''}</td>
+                    <td>${r.품번 || ''}</td>
+                    <td><div class="name-compact name-two-line" title="${escapeHtml(productText)}">${escapeHtml(productText || '-')}</div></td>
+                    <td><div class="name-compact name-one-line" title="${escapeHtml(optionText)}">${escapeHtml(optionText || '-')}</div></td>
+                    <td>${formatNum(r.결제액)}</td>
+                    <td>${r.주문상태 || ''}</td>
+                    <td>
+                        <button class="btn btn-secondary" onclick="editOrder(${idx}, 'cancel')" style="padding:5px 10px; margin-right:6px">편집</button>
+                        <button class="btn btn-danger" onclick="deleteCancelRow(${idx})" style="padding:5px 10px">삭제</button>
+                    </td>
+                </tr>`;
+            }).join('');
+        }
+
+        function deleteMainRow(idx) {
+            if (!confirm('이 주문을 삭제할까요?')) return;
+            mainData.splice(idx, 1);
+            persistMainData();
+            renderOrders();
+        }
+
+        function deleteReturnRow(idx) {
+            if (!confirm('이 반품 항목을 삭제할까요?')) return;
+            반품데이터.splice(idx, 1);
+            persistReturnData();
+            renderReturns();
+        }
+
+        function deleteCancelRow(idx) {
+            if (!confirm('이 취소/재확인 항목을 삭제할까요?')) return;
+            취소데이터.splice(idx, 1);
+            persistCancelData();
+            renderCancels();
+        }
+
+        function getUniqueColumns(rows) {
+            const keys = new Set();
+            (rows || []).forEach(r => {
+                if (!r || typeof r !== 'object') return;
+                Object.keys(r).forEach(k => keys.add(k));
+            });
+            return Array.from(keys).sort((a, b) => a.localeCompare(b, 'ko'));
+        }
+
+        function escapeHtml(text) {
+            return String(text)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function renderColumnList(columns) {
+            if (!columns.length) return '<p style="color:#888">컬럼 없음</p>';
+            return `<div style="max-height:220px; overflow:auto; border:1px solid rgba(255,255,255,0.15); border-radius:8px; padding:10px;">
+                <ol style="margin-left:18px; line-height:1.7">${columns.map(c => `<li>${escapeHtml(c)}</li>`).join('')}</ol>
+            </div>`;
+        }
+
+        function formatBytes(bytes) {
+            const value = Number(bytes || 0);
+            if (!Number.isFinite(value) || value <= 0) return '0 B';
+            const units = ['B', 'KB', 'MB', 'GB'];
+            let idx = 0;
+            let size = value;
+            while (size >= 1024 && idx < units.length - 1) {
+                size /= 1024;
+                idx++;
+            }
+            const precision = size >= 100 || idx === 0 ? 0 : 1;
+            return `${size.toFixed(precision)} ${units[idx]}`;
+        }
+
+        function getStorageItemInfo(key) {
+            const raw = localStorage.getItem(key);
+            if (raw == null) {
+                return {key, exists: false, valid: true, size: 0, count: 0, type: 'none'};
+            }
+
+            const size = new Blob([raw]).size;
+            try {
+                const parsed = JSON.parse(raw);
+                const isArr = Array.isArray(parsed);
+                const count = isArr ? parsed.length : ((parsed && typeof parsed === 'object') ? Object.keys(parsed).length : 0);
+                return {key, exists: true, valid: true, size, count, type: isArr ? 'array' : 'object'};
+            } catch (e) {
+                return {
+                    key,
+                    exists: true,
+                    valid: false,
+                    size,
+                    count: 0,
+                    type: 'invalid',
+                    error: String(e?.message || e || 'parse error')
+                };
+            }
+        }
+
+        function deepCloneData(value) {
+            return JSON.parse(JSON.stringify(value ?? null));
+        }
+
+        function buildBackupPayload() {
+            normalizeDictAll();
+            normalizeNameAll();
+            normalizeDictPendingAll();
+
+            return {
+                schema: 'margin-backup-v1',
+                createdAt: new Date().toISOString(),
+                source: 'browser-localStorage',
+                data: {
+                    mainData: deepCloneData(mainData || []),
+                    반품데이터: deepCloneData(반품데이터 || []),
+                                        취소데이터: deepCloneData(취소데이터 || []),
+                    품번사전: deepCloneData(품번사전 || []),
+                    품명만들기: deepCloneData(품명만들기 || []),
+                    dictPendingInputs: deepCloneData(dictPendingInputs || {})
+                }
+            };
+        }
+
+        function openBackupFilePicker() {
+            const input = document.getElementById('backupFileInput');
+            if (!input) return;
+            input.value = '';
+            input.click();
+        }
+
+        function downloadBackupJson() {
+            try {
+                const payload = buildBackupPayload();
+                const backupText = JSON.stringify(payload, null, 2);
+                const blob = new Blob([backupText], {type: 'application/json;charset=utf-8'});
+                const url = URL.createObjectURL(blob);
+
+                const now = new Date();
+                const dateOnly = now.toISOString().slice(0, 10);
+                const orderCount = Array.isArray(mainData) ? mainData.length : 0;
+                const returnCount = Array.isArray(반품데이터) ? 반품데이터.length : 0;
+                                const cancelCount = Array.isArray(취소데이터) ? 취소데이터.length : 0;
+                const dictCount = Array.isArray(품번사전) ? 품번사전.length : 0;
+                const nameCount = Array.isArray(품명만들기) ? 품명만들기.length : 0;
+                const fileName = `margin_backup_${dateOnly}_orders-${orderCount}_returns-${returnCount}_cancels-${cancelCount}_dict-${dictCount}_names-${nameCount}.json`;
+
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = fileName;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                URL.revokeObjectURL(url);
+
+                showToast(`백업 저장: 주문 ${orderCount} / 반품 ${returnCount} / 취소 ${cancelCount} / 품번사전 ${dictCount} / 품명 ${nameCount}`);
+            } catch (e) {
+                showToast('백업 생성 실패');
+            }
+        }
+
+        function handleBackupFile(file) {
+            const input = document.getElementById('backupFileInput');
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = e => {
+                try {
+                    const parsed = JSON.parse(String(e.target?.result || '{}'));
+                    const data = (parsed && typeof parsed === 'object' && parsed.data && typeof parsed.data === 'object')
+                        ? parsed.data
+                        : parsed;
+
+                    const hasExpectedKey = data && typeof data === 'object' && (
+                        Object.prototype.hasOwnProperty.call(data, 'mainData') ||
+                        Object.prototype.hasOwnProperty.call(data, '반품데이터') ||
+                        Object.prototype.hasOwnProperty.call(data, 'returnData') ||
+                                                Object.prototype.hasOwnProperty.call(data, '취소데이터') ||
+                        Object.prototype.hasOwnProperty.call(data, '품번사전') ||
+                        Object.prototype.hasOwnProperty.call(data, '품명만들기') ||
+                        Object.prototype.hasOwnProperty.call(data, 'dictPendingInputs') ||
+                        Object.prototype.hasOwnProperty.call(data, 'dictData') ||
+                        Object.prototype.hasOwnProperty.call(data, 'nameData') ||
+                        Object.prototype.hasOwnProperty.call(data, 'pendingData')
+                    );
+
+                    if (!hasExpectedKey) throw new Error('지원하지 않는 백업 형식');
+
+                    const nextMain = Array.isArray(data.mainData) ? data.mainData : [];
+                    const nextReturns = Array.isArray(data.반품데이터)
+                        ? data.반품데이터
+                        : (Array.isArray(data.returnData) ? data.returnData : []);
+                                        const nextCancels = Array.isArray(data.취소데이터) ? data.취소데이터 : [];
+                    const nextDict = Array.isArray(data.품번사전)
+                        ? data.품번사전
+                        : (Array.isArray(data.dictData) ? data.dictData : []);
+                    const nextNames = Array.isArray(data.품명만들기)
+                        ? data.품명만들기
+                        : (Array.isArray(data.nameData) ? data.nameData : []);
+
+                    const pendingRaw = data.dictPendingInputs ?? data.pendingData ?? {};
+                    const nextPending = (pendingRaw && typeof pendingRaw === 'object' && !Array.isArray(pendingRaw))
+                        ? pendingRaw
+                        : {};
+
+                    const restoreMsg = `백업을 복원할까요?\n주문 ${nextMain.length}건 / 반품 ${nextReturns.length}건 / 취소 ${nextCancels.length}건 / 품번사전 ${nextDict.length}건 / 품명 ${nextNames.length}건`;
+                    if (!confirm(restoreMsg)) {
+                        if (input) input.value = '';
+                        return;
+                    }
+
+                    mainData = nextMain;
+                    반품데이터 = nextReturns;
+                                        취소데이터 = nextCancels;
+                    품번사전 = nextDict;
+                    품명만들기 = nextNames;
+                    dictPendingInputs = nextPending;
+
+                    rebuildOrderStores();
+
+                    persistDictData();
+                    persistNameData();
+                    persistDictPendingData();
+
+                    recalculateAll(false);
+
+                    const activePage = document.querySelector('.page.active')?.id;
+                    if (activePage === 'products') renderProductSummary();
+                    if (activePage === 'orders') renderOrders();
+                    if (activePage === 'returns') renderReturns();
+                                        if (activePage === 'cancels') renderCancels();
+                    if (activePage === '품번사전') renderDict();
+                    if (activePage === '품명만들기') renderNames();
+
+                    showToast('백업 복원 완료');
+                } catch (err) {
+                    showToast('백업 파일 형식 오류');
+                } finally {
+                    if (input) input.value = '';
+                }
+            };
+            reader.readAsText(file, 'utf-8');
+        }
+
+        function showDataHealth() {
+            const mainInfo = getStorageItemInfo('mainData_v2');
+            const returnInfo = getStorageItemInfo('반품데이터_v1');
+                        const cancelInfo = getStorageItemInfo('취소데이터_v1');
+            const dictInfo = getStorageItemInfo('품번사전_v2');
+            const nameInfo = getStorageItemInfo('품명만들기_v2');
+            const pendingInfo = getStorageItemInfo('dictPendingInputs_v1');
+            const totalSize = mainInfo.size + returnInfo.size + cancelInfo.size + dictInfo.size + nameInfo.size + pendingInfo.size;
+
+            let storageWritable = true;
+            let storageError = '';
+            try {
+                const probeKey = '__health_probe__';
+                localStorage.setItem(probeKey, '1');
+                localStorage.removeItem(probeKey);
+            } catch (e) {
+                storageWritable = false;
+                storageError = String(e?.message || e || 'write error');
+            }
+
+            const renderStorageRow = info => {
+                const existsText = info.exists ? '있음' : '없음';
+                const validText = info.valid ? '정상' : '오류';
+                const validColor = info.valid ? '#51cf66' : '#ff6b6b';
+                const countText = info.type === 'array'
+                    ? `${info.count.toLocaleString()}건`
+                    : (info.type === 'object' ? `${info.count.toLocaleString()}개` : '-');
+                return `<tr>
+                    <td>${escapeHtml(info.key)}</td>
+                    <td>${existsText}</td>
+                    <td style="color:${validColor}">${validText}</td>
+                    <td>${countText}</td>
+                    <td>${formatBytes(info.size)}</td>
+                </tr>`;
+            };
+
+            const parseErrors = [mainInfo, returnInfo, cancelInfo, dictInfo, nameInfo, pendingInfo]
+                .filter(info => !info.valid)
+                .map(info => `${info.key}: ${info.error || 'parse error'}`);
+
+            document.getElementById('modalTitle').textContent = '데이터 점검 결과';
+            document.getElementById('modalBody').innerHTML = `
+                <div class="stats-box" style="margin-bottom:12px">
+                    <span>백엔드 연동: <strong style="color:#51cf66">없음</strong></span>
+                    <span>저장소 쓰기: <strong style="color:${storageWritable ? '#51cf66' : '#ff6b6b'}">${storageWritable ? '정상' : '실패'}</strong></span>
+                    <span>총 저장 크기: <strong>${formatBytes(totalSize)}</strong></span>
+                </div>
+
+                <p style="color:#888; margin-bottom:10px">이 앱은 서버 DB가 아니라 브라우저 localStorage에 저장됩니다.</p>
+
+                <div class="table-container" style="max-height:260px; margin-bottom:10px">
+                    <table class="data-table">
+                        <thead><tr><th>키</th><th>존재</th><th>파싱</th><th>항목수</th><th>크기</th></tr></thead>
+                        <tbody>
+                            ${renderStorageRow(mainInfo)}
+                            ${renderStorageRow(returnInfo)}
+                                                        ${renderStorageRow(cancelInfo)}
+                            ${renderStorageRow(dictInfo)}
+                            ${renderStorageRow(nameInfo)}
+                            ${renderStorageRow(pendingInfo)}
+                        </tbody>
+                    </table>
+                </div>
+
+                ${parseErrors.length ? `<p style="color:#ff6b6b; margin-bottom:8px">파싱 오류 발견</p><div style="font-size:0.85em; color:#ff8787; line-height:1.6">${parseErrors.map(e => escapeHtml(e)).join('<br>')}</div>` : '<p style="color:#51cf66">저장 키 파싱은 모두 정상입니다.</p>'}
+                ${storageError ? `<p style="color:#ff8787; margin-top:8px">저장소 오류: ${escapeHtml(storageError)}</p>` : ''}
+            `;
+            document.getElementById('modalSaveBtn').style.display = 'none';
+            document.getElementById('editModal').classList.add('active');
+        }
+
+        function showSavedColumns() {
+            const mainCols = getUniqueColumns(mainData);
+            const returnCols = getUniqueColumns(반품데이터);
+                        const cancelCols = getUniqueColumns(취소데이터);
+            const dictCols = getUniqueColumns(품번사전);
+            const nameCols = getUniqueColumns(품명만들기);
+
+            document.getElementById('modalTitle').textContent = '저장 데이터 전체 컬럼';
+            document.getElementById('modalBody').innerHTML = `
+                <p style="color:#888; margin-bottom:14px">현재 브라우저 localStorage 기준 컬럼 목록입니다.</p>
+                <div class="stats-box" style="margin-bottom:12px">
+                    <span>mainData_v2: <strong>${mainCols.length}</strong>개</span>
+                    <span>반품데이터_v1: <strong>${returnCols.length}</strong>개</span>
+                                        <span>취소데이터_v1: <strong>${cancelCols.length}</strong>개</span>
+                    <span>품번사전_v2: <strong>${dictCols.length}</strong>개</span>
+                    <span>품명만들기_v2: <strong>${nameCols.length}</strong>개</span>
+                </div>
+
+                <h3 style="margin-bottom:8px">mainData_v2</h3>
+                ${renderColumnList(mainCols)}
+
+                <h3 style="margin:16px 0 8px">반품데이터_v1</h3>
+                ${renderColumnList(returnCols)}
+                <h3 style="margin:16px 0 8px">취소데이터_v1</h3>
+                ${renderColumnList(cancelCols)}
+
+
+                <h3 style="margin:16px 0 8px">품번사전_v2</h3>
+                ${renderColumnList(dictCols)}
+
+                <h3 style="margin:16px 0 8px">품명만들기_v2</h3>
+                ${renderColumnList(nameCols)}
+            `;
+            document.getElementById('modalSaveBtn').style.display = 'none';
+            document.getElementById('editModal').classList.add('active');
+        }
         
-        function editOrder(idx) {
+        function editOrder(idx, source = 'main') {
             currentEditIdx = idx;
             currentEditType = 'order';
-            const r = mainData[idx];
-            document.getElementById('modalTitle').textContent = '주문 편집';
+            currentEditSource = source;
+            const sourceRows = source === 'return' ? 반품데이터 : (source === 'cancel' ? 취소데이터 : mainData);
+            const r = sourceRows[idx];
+            if (!r) {
+                showToast('수정 대상이 없습니다');
+                return;
+            }
+            const titleMap = {return: '반품 주문 편집', cancel: '취소/재확인 편집'};
+            document.getElementById('modalTitle').textContent = titleMap[source] || '주문 편집';
             document.getElementById('modalBody').innerHTML = `
                 <div class="form-group"><label>품번</label><input id="edit_품번" value="${r.품번 || ''}"></div>
                 <div class="form-group"><label>매입가</label><input id="edit_매입가" type="number" value="${r.매입가 || 0}"></div>
@@ -494,40 +1397,300 @@
                         <option ${r.주문상태 === '구매확정' ? 'selected' : ''}>구매확정</option>
                         <option ${r.주문상태 === '배송완료' ? 'selected' : ''}>배송완료</option>
                         <option ${r.주문상태 === '배송중' ? 'selected' : ''}>배송중</option>
+                        <option ${r.주문상태 === '반품요청' ? 'selected' : ''}>반품요청</option>
+                        <option ${r.주문상태 === '반품중' ? 'selected' : ''}>반품중</option>
                         <option ${r.주문상태 === '반품완료' ? 'selected' : ''}>반품완료</option>
+                        <option ${r.주문상태 === '취소완료' ? 'selected' : ''}>취소완료</option>
+                        <option ${r.주문상태 === '주문재확인' ? 'selected' : ''}>주문재확인</option>
                     </select>
                 </div>
                 <div class="form-group"><label>구매확정일</label><input id="edit_구매확정일" value="${r.구매확정일 || ''}"></div>
             `;
+            document.getElementById('modalSaveBtn').style.display = '';
             document.getElementById('editModal').classList.add('active');
         }
         
         // 품번사전
         function renderDict() {
+            normalizeDictAll();
             const search = document.getElementById('dictSearch').value.toLowerCase();
             const filtered = 품번사전.filter(r => !search || JSON.stringify(r).toLowerCase().includes(search));
             
             document.getElementById('dictTable').innerHTML = filtered.map(r => {
                 const idx = 품번사전.indexOf(r);
                 const code = r.품번 || r['품명'] || '';
-                const price = r.매입가 || r['개당매입가'] || '';
+                const avgUnit = toSafeNumber(r.매입가 || r['개당매입가'], 0);
+                const totalQty = toSafeInt(r.누적수량, avgUnit > 0 ? 1 : 0);
+                const pending = dictPendingInputs[idx] || getDefaultDictPending();
                 return `<tr>
                     <td><input value="${code}" onchange="updateDict(${idx}, '품번', this.value)"></td>
-                    <td><input type="number" value="${price}" onchange="updateDict(${idx}, '매입가', this.value)"></td>
+                    <td><input type="number" min="0" value="${avgUnit}" onchange="updateDict(${idx}, '매입가', this.value)"></td>
+                    <td><input type="number" min="0" step="1" value="${totalQty}" onchange="updateDict(${idx}, '누적수량', this.value)"></td>
+                    <td><input type="number" min="0" value="${pending.newUnit || ''}" placeholder="신규개당" onchange="setDictPending(${idx}, 'newUnit', this.value)"></td>
+                    <td><input type="number" min="1" step="1" value="${pending.newQty || ''}" placeholder="신규수량" onchange="setDictPending(${idx}, 'newQty', this.value)"></td>
+                    <td><input type="date" value="${pending.date || getTodayLocalDate()}" onchange="setDictPending(${idx}, 'date', this.value)"></td>
+                    <td><input value="${escapeHtml(pending.memo || '')}" placeholder="메모" onchange="setDictPending(${idx}, 'memo', this.value)"></td>
                     <td><input value="${r.등록상품명 || ''}" onchange="updateDict(${idx}, '등록상품명', this.value)"></td>
-                    <td><button class="btn btn-danger" onclick="deleteDict(${idx})" style="padding:5px 10px">삭제</button></td>
+                    <td>
+                        <button class="btn btn-primary" onclick="applyDictAverage(${idx})" style="padding:5px 10px; margin-right:6px">평균반영</button>
+                        <button class="btn btn-secondary" onclick="showDictHistory(${idx})" style="padding:5px 10px; margin-right:6px">이력</button>
+                        <button class="btn btn-danger" onclick="deleteDict(${idx})" style="padding:5px 10px">삭제</button>
+                    </td>
                 </tr>`;
             }).join('');
         }
+
+        function setDictPending(idx, field, value) {
+            if (!dictPendingInputs[idx]) dictPendingInputs[idx] = getDefaultDictPending();
+            dictPendingInputs[idx][field] = value;
+            persistDictPendingData();
+        }
+
+        function showDictHistory(idx) {
+            const row = 품번사전[idx];
+            if (!row) return;
+            normalizeDictEntry(row);
+
+            const code = row.품번 || row['품명'] || '(미입력)';
+            const history = Array.isArray(row.평균반영이력)
+                ? row.평균반영이력.map((h, originalIdx) => ({...h, __idx: originalIdx}))
+                : [];
+            history.sort((a, b) => String(b.일자 || '').localeCompare(String(a.일자 || ''), 'ko'));
+
+            document.getElementById('modalTitle').textContent = `평균반영 이력 - ${code}`;
+            document.getElementById('modalBody').innerHTML = history.length ? `
+                <div class="table-container" style="max-height:360px; margin-top:8px;">
+                    <table class="data-table">
+                        <thead><tr><th>일자</th><th>신규개당</th><th>신규수량</th><th>평균개당</th><th>누적수량</th><th>메모</th><th>삭제</th></tr></thead>
+                        <tbody>
+                            ${history.map(h => `<tr>
+                                <td>${escapeHtml(h.일자 || '')}</td>
+                                <td>${formatNum(h.신규개당매입가 || 0)}</td>
+                                <td>${toSafeInt(h.신규수량, 0).toLocaleString()}</td>
+                                <td>${formatNum(h.평균개당매입가 || 0)}</td>
+                                <td>${toSafeInt(h.누적수량, 0).toLocaleString()}</td>
+                                <td>${escapeHtml(h.메모 || '')}</td>
+                                <td><button class="btn btn-danger" onclick="deleteDictHistory(${idx}, ${h.__idx})" style="padding:4px 8px">삭제</button></td>
+                            </tr>`).join('')}
+                        </tbody>
+                    </table>
+                </div>
+            ` : `<p style="color:#888">저장된 평균반영 이력이 없습니다.</p>`;
+
+            document.getElementById('modalSaveBtn').style.display = 'none';
+            document.getElementById('editModal').classList.add('active');
+        }
+
+        function deleteDictHistory(dictIdx, historyIdx) {
+            const row = 품번사전[dictIdx];
+            if (!row) return;
+            normalizeDictEntry(row);
+
+            if (!Array.isArray(row.평균반영이력) || !row.평균반영이력[historyIdx]) return;
+            if (!confirm('선택한 이력을 삭제할까요?')) return;
+
+            const deleted = row.평균반영이력[historyIdx];
+            row.평균반영이력.splice(historyIdx, 1);
+
+            if (row.평균반영이력.length === 0) {
+                const restoredUnit = Math.max(0, toSafeNumber(deleted?.기존개당매입가, 0));
+                const restoredQty = Math.max(0, toSafeInt(deleted?.기존누적수량, 0));
+                row.매입가 = restoredUnit;
+                row['개당매입가'] = restoredUnit;
+                row.누적수량 = restoredQty;
+            } else {
+                const baseEntry = historyIdx === 0 ? deleted : row.평균반영이력[0];
+                let currentUnit = Math.max(0, toSafeNumber(baseEntry?.기존개당매입가, 0));
+                let currentQty = Math.max(0, toSafeInt(baseEntry?.기존누적수량, 0));
+
+                row.평균반영이력.forEach(h => {
+                    const prevUnit = currentUnit;
+                    const prevQty = currentQty;
+                    const newUnit = Math.max(0, toSafeNumber(h?.신규개당매입가, 0));
+                    const newQty = Math.max(0, toSafeInt(h?.신규수량, 0));
+
+                    if (newUnit <= 0 || newQty <= 0) {
+                        h.기존개당매입가 = Math.round(prevUnit);
+                        h.기존누적수량 = prevQty;
+                        h.평균개당매입가 = Math.round(prevUnit);
+                        h.누적수량 = prevQty;
+                        return;
+                    }
+
+                    const nextQty = prevQty + newQty;
+                    const nextAvg = Math.round(calcWeightedAverage(prevUnit, prevQty, newUnit, newQty));
+
+                    h.기존개당매입가 = Math.round(prevUnit);
+                    h.기존누적수량 = prevQty;
+                    h.평균개당매입가 = nextAvg;
+                    h.누적수량 = nextQty;
+
+                    currentUnit = nextAvg;
+                    currentQty = nextQty;
+                });
+
+                row.매입가 = Math.round(currentUnit);
+                row['개당매입가'] = Math.round(currentUnit);
+                row.누적수량 = currentQty;
+            }
+
+            persistDictData();
+            recalculateAll(false);
+            renderDict();
+            showDictHistory(dictIdx);
+            showToast('이력 삭제됨');
+        }
+
+        function applyDictAverage(idx) {
+            const row = 품번사전[idx];
+            if (!row) return;
+            normalizeDictEntry(row);
+
+            const pending = dictPendingInputs[idx] || getDefaultDictPending();
+            const newUnit = toSafeNumber(pending.newUnit, 0);
+            const newQty = toSafeInt(pending.newQty, 0);
+            const applyDate = pending.date || getTodayLocalDate();
+            const memo = String(pending.memo || '').trim();
+
+            if (newUnit <= 0 || newQty <= 0) {
+                showToast('신규 개당매입가와 수량을 입력하세요');
+                return;
+            }
+
+            const currentUnit = toSafeNumber(row.매입가, 0);
+            const currentQty = toSafeInt(row.누적수량, 0);
+            const totalQty = currentQty + newQty;
+            const avg = calcWeightedAverage(currentUnit, currentQty, newUnit, newQty);
+
+            row.누적수량 = totalQty;
+            row.매입가 = Math.round(avg);
+            row['개당매입가'] = row.매입가;
+            row.평균반영이력.push({
+                일자: applyDate,
+                메모: memo,
+                기존개당매입가: Math.round(currentUnit),
+                기존누적수량: currentQty,
+                신규개당매입가: Math.round(newUnit),
+                신규수량: newQty,
+                평균개당매입가: row.매입가,
+                누적수량: totalQty
+            });
+            dictPendingInputs[idx] = getDefaultDictPending();
+            persistDictPendingData();
+            persistDictData();
+
+            recalculateAll(false);
+            renderDict();
+            showToast('평균매입가 반영 완료');
+        }
         
-        function updateDict(idx, field, value) { 품번사전[idx][field] = value; showToast('수정됨'); }
-        function deleteDict(idx) { if (confirm('삭제?')) { 품번사전.splice(idx, 1); renderDict(); } }
-        function addNewDict() { 품번사전.unshift({품번: '', 매입가: '', 등록상품명: ''}); renderDict(); }
+        function updateDict(idx, field, value) {
+            const row = 품번사전[idx];
+            if (!row) return;
+            let syncResult = {orders: 0, names: 0, dict: 0};
+
+            if (field === '매입가') {
+                row.매입가 = Math.max(0, toSafeNumber(value, 0));
+                row['개당매입가'] = row.매입가;
+            } else if (field === '누적수량') {
+                row.누적수량 = Math.max(0, toSafeInt(value, 0));
+            } else if (field === '품번') {
+                const prevCode = String(row.품번 || row['품명'] || '').trim();
+                row[field] = String(value || '').trim();
+                syncResult = replaceCodeAcrossAllData(prevCode, row[field], {includeDict: true, skipDictIndex: idx});
+            } else {
+                row[field] = value;
+            }
+
+            normalizeDictEntry(row);
+            persistDictData();
+            recalculateAll(false);
+            renderDict();
+            if (field === '품번' && (syncResult.orders > 0 || syncResult.names > 0 || syncResult.dict > 0)) {
+                showToast(`수정됨 (주문 ${syncResult.orders}건 / 품명 ${syncResult.names}건 / 사전 ${syncResult.dict}건 반영)`);
+            } else {
+                showToast('수정됨');
+            }
+        }
+
+        function deleteDict(idx) {
+            if (confirm('삭제?')) {
+                품번사전.splice(idx, 1);
+                dictPendingInputs = {};
+                persistDictPendingData();
+                persistDictData();
+                recalculateAll(false);
+                renderDict();
+            }
+        }
+
+        function addNewDict() {
+            품번사전.unshift({품번: '', 매입가: 0, 누적수량: 0, 등록상품명: '', 평균반영이력: []});
+            dictPendingInputs = {};
+            persistDictPendingData();
+            persistDictData();
+            renderDict();
+        }
         
         // 품명만들기
         function renderNames() {
             const search = document.getElementById('nameSearch').value.toLowerCase();
             const filter = document.getElementById('nameFilter').value;
+
+            const addUrlCount = (bucket, key, url) => {
+                if (!key || !url) return;
+                if (!bucket[key]) bucket[key] = {};
+                bucket[key][url] = (bucket[key][url] || 0) + 1;
+            };
+
+            const pickTopUrl = (counts) => {
+                if (!counts) return '';
+                let bestUrl = '';
+                let bestCount = 0;
+                Object.entries(counts).forEach(([url, cnt]) => {
+                    if (cnt > bestCount) {
+                        bestUrl = url;
+                        bestCount = cnt;
+                    }
+                });
+                return bestUrl;
+            };
+
+            const codeUrlCounts = {};
+            const nameUrlCounts = {};
+            mainData.forEach(row => {
+                const rawUrl = String(row.쇼핑몰상품URL || '').trim();
+                if (!rawUrl) return;
+
+                const codeKey = normalizeCode(row.품번 || '');
+                addUrlCount(codeUrlCounts, codeKey, rawUrl);
+
+                const regNameKey = normalizeName(row.등록상품명 || '');
+                const onlineNameKey = normalizeName(row.온라인상품명 || '');
+                addUrlCount(nameUrlCounts, regNameKey, rawUrl);
+                addUrlCount(nameUrlCounts, onlineNameKey, rawUrl);
+            });
+
+            const bestUrlByCode = {};
+            Object.entries(codeUrlCounts).forEach(([key, counts]) => {
+                bestUrlByCode[key] = pickTopUrl(counts);
+            });
+
+            const bestUrlByName = {};
+            Object.entries(nameUrlCounts).forEach(([key, counts]) => {
+                bestUrlByName[key] = pickTopUrl(counts);
+            });
+
+            const getRepresentativeUrl = (nameRow) => {
+                const codeKey = normalizeCode(nameRow.품명 || nameRow.품번 || '');
+                if (codeKey && bestUrlByCode[codeKey]) return bestUrlByCode[codeKey];
+
+                const key1 = normalizeName(nameRow.상품명 || '');
+                const key2 = normalizeName(nameRow.등록상품명 || '');
+                if (key1 && bestUrlByName[key1]) return bestUrlByName[key1];
+                if (key2 && bestUrlByName[key2]) return bestUrlByName[key2];
+                return '';
+            };
             
             let filtered = 품명만들기.filter(r => !search || JSON.stringify(r).toLowerCase().includes(search));
             if (filter === 'empty') filtered = filtered.filter(r => !r.품명 && !r.품번);
@@ -544,19 +1707,40 @@
                 const idx = 품명만들기.indexOf(r);
                 const hasCode = r.품명 || r.품번;
                 const badgeClass = hasCode ? 'badge' : 'badge empty';
+                const productName = String(r.상품명 || '');
+                const registeredName = String(r.등록상품명 || '');
+                const repUrl = getRepresentativeUrl(r);
                 return `<tr>
-                    <td>${(r.상품명 || '').substring(0, 35)}...</td>
-                    <td>${(r.등록상품명 || '').substring(0, 35)}...</td>
+                    <td><div class="name-compact name-two-line" title="${escapeHtml(productName)}">${escapeHtml(productName || '-')}</div></td>
+                    <td><div class="name-compact name-one-line" title="${escapeHtml(registeredName)}">${escapeHtml(registeredName || '-')}</div></td>
                     <td>${r.옵션명 || ''}</td>
-                    <td><input value="${r.품명 || r.품번 || ''}" onchange="updateName(${idx}, this.value)" style="width:120px" placeholder="품번입력"></td>
+                    <td>${repUrl ? `<a class="url-link" href="${escapeHtml(toLinkUrl(repUrl))}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(repUrl)}">${escapeHtml(shortenUrl(repUrl, 24))}</a>` : '-'}</td>
+                    <td><input value="${r.품명 || r.품번 || ''}" oninput="updateName(${idx}, this.value, true)" onchange="updateName(${idx}, this.value)" style="width:120px" placeholder="품번입력"></td>
                     <td><button class="btn btn-danger" onclick="deleteName(${idx})" style="padding:5px 10px">삭제</button></td>
                 </tr>`;
             }).join('');
         }
         
-        function updateName(idx, value) { 품명만들기[idx].품명 = value; 품명만들기[idx].품번 = value; showToast('수정됨'); }
-        function deleteName(idx) { 품명만들기.splice(idx, 1); renderNames(); }
-        function addNewName() { 품명만들기.unshift({상품명: '', 등록상품명: '', 옵션명: '', 품명: ''}); renderNames(); }
+        function updateName(idx, value, silent = false) {
+            if (!품명만들기[idx]) return;
+            const code = String(value || '').trim();
+            품명만들기[idx].품명 = code;
+            품명만들기[idx].품번 = code;
+            persistNameData();
+            if (!silent) showToast('수정됨');
+        }
+
+        function deleteName(idx) {
+            품명만들기.splice(idx, 1);
+            persistNameData();
+            renderNames();
+        }
+
+        function addNewName() {
+            품명만들기.unshift({상품명: '', 등록상품명: '', 옵션명: '', 품명: '', 품번: ''});
+            persistNameData();
+            renderNames();
+        }
         
         // 자동매칭 (상품명 기준 - 크로스 매칭)
         function autoMatchNames() {
@@ -597,6 +1781,7 @@
                 }
             });
             
+            persistNameData();
             renderNames();
             showToast(count + '건 자동 매칭됨 (상품명 기준)');
         }
@@ -666,32 +1851,200 @@
                 }
             });
             
+            persistNameData();
             renderNames();
             showToast(count + '건 자동 매칭됨 (옵션 포함)');
         }
         
         // 상품별 수량
+        function getOptionalFilterNumber(id) {
+            const el = document.getElementById(id);
+            if (!el) return null;
+            const raw = String(el.value || '').trim();
+            if (!raw) return null;
+            const num = Number(raw);
+            return Number.isFinite(num) ? num : null;
+        }
+
+        function resetProductFilters() {
+            ['productSearch', 'productQtyMin', 'productQtyMax', 'productRevenueMin', 'productRevenueMax'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.value = '';
+            });
+            renderProductSummary();
+        }
+
+        function setProductSort(field, direction) {
+            productSortField = field;
+            productSortDirection = direction;
+            updateProductSortButtons();
+            renderProductSummary();
+        }
+
+        function updateProductSortButtons() {
+            const config = [
+                {id: 'productSortQtyDesc', field: 'qty', direction: 'desc'},
+                {id: 'productSortQtyAsc', field: 'qty', direction: 'asc'},
+                {id: 'productSortRevenueDesc', field: 'revenue', direction: 'desc'},
+                {id: 'productSortRevenueAsc', field: 'revenue', direction: 'asc'}
+            ];
+
+            config.forEach(btn => {
+                const el = document.getElementById(btn.id);
+                if (!el) return;
+                const active = productSortField === btn.field && productSortDirection === btn.direction;
+                el.className = `btn ${active ? 'btn-primary' : 'btn-secondary'}`;
+            });
+        }
+
+        function sortProductItems(items) {
+            const dir = productSortDirection === 'asc' ? 1 : -1;
+            const field = productSortField === 'revenue' ? 'revenue' : 'qty';
+            return items.slice().sort((a, b) => {
+                const left = Number(a[field] || 0);
+                const right = Number(b[field] || 0);
+                if (left === right) {
+                    const fallbackLeft = String(a.name || a.code || '').toLowerCase();
+                    const fallbackRight = String(b.name || b.code || '').toLowerCase();
+                    return fallbackLeft.localeCompare(fallbackRight, 'ko');
+                }
+                return (left - right) * dir;
+            });
+        }
+
         function renderProductSummary() {
-            const search = document.getElementById('productSearch').value.toLowerCase();
+            const searchEl = document.getElementById('productSearch');
+            const search = String(searchEl?.value || '').toLowerCase();
+            const modeEl = document.getElementById('productGroupMode');
+            const groupMode = modeEl ? modeEl.value : 'nameOption';
+            const qtyMin = getOptionalFilterNumber('productQtyMin');
+            const qtyMax = getOptionalFilterNumber('productQtyMax');
+            const revenueMin = getOptionalFilterNumber('productRevenueMin');
+            const revenueMax = getOptionalFilterNumber('productRevenueMax');
+
+            const headEl = document.getElementById('productTableHead');
             const summary = {};
-            
+            updateProductSortButtons();
+            const passNumericFilter = (item) => {
+                if (qtyMin != null && item.qty < qtyMin) return false;
+                if (qtyMax != null && item.qty > qtyMax) return false;
+                if (revenueMin != null && item.revenue < revenueMin) return false;
+                if (revenueMax != null && item.revenue > revenueMax) return false;
+                return true;
+            };
+
+            if (groupMode === 'code') {
+                if (searchEl) searchEl.placeholder = '🔍 품번/대표상품명 검색...';
+                if (headEl) {
+                    headEl.innerHTML = '<tr><th>품번</th><th>대표상품명</th><th>총수량</th><th>총매출</th><th>총마진</th></tr>';
+                }
+
+                mainData.forEach(r => {
+                    const codeRaw = String(r.품번 || '').trim();
+                    const codeKey = normalizeCode(codeRaw) || '__EMPTY_CODE__';
+                    if (!summary[codeKey]) {
+                        summary[codeKey] = {
+                            code: codeRaw || '미입력',
+                            name: getOrderProductText(r) || getProduct(r) || '-',
+                            qty: 0,
+                            revenue: 0,
+                            profit: 0
+                        };
+                    }
+                    summary[codeKey].qty += parseInt(r.주문수량) || 1;
+                    summary[codeKey].revenue += parseFloat(r.결제액) || 0;
+                    summary[codeKey].profit += parseFloat(r.순수마진) || 0;
+                });
+
+                let items = sortProductItems(Object.values(summary));
+                if (search) {
+                    items = items.filter(r =>
+                        String(r.code).toLowerCase().includes(search) ||
+                        String(r.name).toLowerCase().includes(search)
+                    );
+                }
+                items = items.filter(passNumericFilter);
+
+                document.getElementById('productTable').innerHTML = items.slice(0, 300).map(r => {
+                    const pc = r.profit >= 0 ? 'positive' : 'negative';
+                    return `<tr>
+                        <td>${escapeHtml(r.code)}</td>
+                        <td><div class="name-compact name-two-line" title="${escapeHtml(r.name)}">${escapeHtml(r.name)}</div></td>
+                        <td>${r.qty.toLocaleString()}</td>
+                        <td>${formatNum(r.revenue)}</td>
+                        <td class="${pc}">${formatNum(r.profit)}</td>
+                    </tr>`;
+                }).join('');
+                return;
+            }
+
+            if (searchEl) searchEl.placeholder = '🔍 상품명/옵션/품번 검색...';
+            if (headEl) {
+                headEl.innerHTML = '<tr><th>상품명</th><th>옵션</th><th>품번</th><th>총수량</th><th>총매출</th><th>총마진</th></tr>';
+            }
+
             mainData.forEach(r => {
-                const name = getProduct(r);
+                const name = getOrderProductText(r) || getProduct(r);
                 const opt = r.옵션 || '';
                 const key = name + '|||' + opt;
-                if (!summary[key]) summary[key] = {name, opt, qty: 0, revenue: 0, profit: 0};
+                if (!summary[key]) summary[key] = {name, opt, qty: 0, revenue: 0, profit: 0, codes: new Set()};
+                const code = normalizeCode(r.품번 || '');
+                if (code) summary[key].codes.add(code);
                 summary[key].qty += parseInt(r.주문수량) || 1;
                 summary[key].revenue += parseFloat(r.결제액) || 0;
                 summary[key].profit += parseFloat(r.순수마진) || 0;
             });
-            
-            let items = Object.values(summary).sort((a, b) => b.qty - a.qty);
-            if (search) items = items.filter(r => r.name.toLowerCase().includes(search));
-            
+
+            let items = sortProductItems(Object.values(summary).map(item => ({
+                ...item,
+                codeList: Array.from(item.codes || []),
+                codeText: Array.from(item.codes || []).join(' ')
+            })));
+            if (search) {
+                items = items.filter(r =>
+                    String(r.name).toLowerCase().includes(search) ||
+                    String(r.opt).toLowerCase().includes(search) ||
+                    String(r.codeText || '').toLowerCase().includes(search)
+                );
+            }
+            items = items.filter(passNumericFilter);
+
             document.getElementById('productTable').innerHTML = items.slice(0, 300).map(r => {
                 const pc = r.profit >= 0 ? 'positive' : 'negative';
-                return `<tr><td>${r.name}...</td><td>${r.opt}</td><td>${r.qty}</td><td>${formatNum(r.revenue)}</td><td class="${pc}">${formatNum(r.profit)}</td></tr>`;
+                const codeText = (r.codeList || []).join(', ');
+                const encodedName = encodeURIComponent(r.name || '');
+                const encodedOpt = encodeURIComponent(r.opt || '');
+                const encodedCode = encodeURIComponent(codeText);
+                const codeDisplay = codeText ? escapeHtml(codeText) : '<span style="color:#aaa">-</span>';
+                return `<tr>
+                    <td><div class="product-name-compact" title="${escapeHtml(r.name)}">${escapeHtml(r.name || '-')}</div></td>
+                    <td><div class="name-compact name-one-line" title="${escapeHtml(r.opt)}">${escapeHtml(r.opt || '-')}</div></td>
+                    <td><div class="product-code-wrap">${codeDisplay} <button class="product-code-btn" onclick="openIndividualCodeEdit(decodeURIComponent('${encodedName}'),decodeURIComponent('${encodedOpt}'),decodeURIComponent('${encodedCode}'))" title="품번 수정">수정</button></div></td>
+                    <td>${r.qty.toLocaleString()}</td>
+                    <td>${formatNum(r.revenue)}</td>
+                    <td class="${pc}">${formatNum(r.profit)}</td>
+                </tr>`;
             }).join('');
+        }
+
+        function openIndividualCodeEdit(productName, optionName, currentCode) {
+            const matchCount = mainData.filter(r => {
+                const rName = getOrderProductText(r) || getProduct(r);
+                return rName === productName && (r.옵션 || '') === optionName;
+            }).length;
+            currentEditIdx = null;
+            currentEditType = 'code-individual';
+            currentAssignTarget = {name: productName, opt: optionName};
+            document.getElementById('modalTitle').textContent = '품번 수정';
+            document.getElementById('modalBody').innerHTML = `
+                <div class="form-group"><label>상품명</label><input value="${escapeHtml(productName)}" readonly></div>
+                <div class="form-group"><label>옵션</label><input value="${escapeHtml(optionName || '-')}" readonly></div>
+                <div class="form-group"><label>품번</label><input id="edit_individual_code" value="${escapeHtml(currentCode || '')}" placeholder="품번 입력"></div>
+                <p style="color:#888; font-size:0.88em; line-height:1.5">저장하면 해당 상품+옵션의 주문 ${matchCount.toLocaleString()}건에만 품번이 적용됩니다.</p>
+            `;
+            document.getElementById('modalSaveBtn').style.display = '';
+            document.getElementById('editModal').classList.add('active');
+            setTimeout(() => { const el = document.getElementById('edit_individual_code'); if (el) el.focus(); }, 100);
         }
         
         // 자동 구매확정
@@ -717,76 +2070,162 @@
             });
             
             renderOrders();
+            updateDashboard();
+            persistMainData();
             showToast(count + '건 구매확정 처리됨');
         }
         
         // 전체 재계산
-        function recalculateAll() {
-            // 품번 매핑
-            const 품번Map = {};
+        function recalculateAll(showResultToast = true) {
+            normalizeDictAll();
+
+            // 품번 매핑 (이름 교차 비교 + 옵션(숫자 제거) 동일 조건)
+            const OPTION_EMPTY_KEY = '__EMPTY_OPTION__';
+            const matcherByOption = {};
             품명만들기.forEach(r => {
-                const code = r.품명 || r.품번;
-                if (code) {
-                    if (r.상품명) 품번Map[r.상품명] = code;
-                    if (r.등록상품명) 품번Map[r.등록상품명] = code;
-                }
+                const code = String(r.품명 || r.품번 || '').trim();
+                if (!code) return;
+
+                const productName = normalizeName(r.상품명 || '');
+                const registeredName = normalizeName(r.등록상품명 || '');
+                if (!productName && !registeredName) return;
+
+                const optionKey = extractOptionWithoutSize(r.옵션명 || '') || OPTION_EMPTY_KEY;
+                if (!matcherByOption[optionKey]) matcherByOption[optionKey] = [];
+                matcherByOption[optionKey].push({
+                    code,
+                    productName,
+                    registeredName
+                });
             });
+
+            const isNameMatch = (left, right) => {
+                if (!left || !right) return false;
+                return left === right || left.includes(right) || right.includes(left);
+            };
             
             // 매입가 매핑
             const 매입가Map = {};
             품번사전.forEach(r => {
-                const code = r.품번 || r['품명'] || '';
-                const price = parseFloat(r.매입가 || r['개당매입가']) || 0;
-                if (code && price) 매입가Map[code] = price;
+                const code = normalizeCode(r.품번 || r['품명'] || '');
+                const unitCost = toSafeNumber(r.매입가 || r['개당매입가'], 0);
+                if (code && unitCost > 0) 매입가Map[code] = unitCost;
             });
             
             let codeCount = 0, priceCount = 0;
             mainData.forEach(r => {
+                const qty = Math.max(1, toSafeInt(r.주문수량, 1));
+
                 // 품번 적용
                 if (!r.품번) {
-                    const name = r.등록상품명 || r.온라인상품명 || '';
-                    if (품번Map[name]) { r.품번 = 품번Map[name]; codeCount++; }
+                    const orderProductName = normalizeName(r.온라인상품명 || '');
+                    const orderRegisteredName = normalizeName(r.등록상품명 || '');
+                    const optionKey = extractOptionWithoutSize(r.옵션 || '') || OPTION_EMPTY_KEY;
+                    const candidates = matcherByOption[optionKey] || [];
+
+                    for (const m of candidates) {
+                        const matched =
+                            isNameMatch(orderProductName, m.productName) ||
+                            isNameMatch(orderProductName, m.registeredName) ||
+                            isNameMatch(orderRegisteredName, m.productName) ||
+                            isNameMatch(orderRegisteredName, m.registeredName);
+
+                        if (matched) {
+                            r.품번 = m.code;
+                            codeCount++;
+                            break;
+                        }
+                    }
                 }
                 
                 // 매입가 적용
-                if (r.품번 && 매입가Map[r.품번]) {
-                    r.매입가 = 매입가Map[r.품번];
+                const codeKey = normalizeCode(r.품번);
+                if (codeKey && 매입가Map[codeKey]) {
+                    const unitCost = 매입가Map[codeKey];
+                    r.개당매입가 = unitCost;
+                    r.매입가 = unitCost * qty;
                     priceCount++;
                 }
                 
                 // 원가계산 & 순수마진
-                const price = parseFloat(r.개당단가) || parseFloat(r.결제액) || 0;
-                const qty = parseInt(r.주문수량) || 1;
-                const fee = price * qty * 0.1155;
-                const costs = (parseFloat(r.택배비) || 0) + (parseFloat(r.박스비) || 0) + 
-                             (parseFloat(r.사은품비) || 0) + (parseFloat(r.배송비) || 0) + (parseFloat(r.산간추가) || 0);
-                r.원가계산 = (price * qty) - fee - costs;
-                r.순수마진 = (r.원가계산 || 0) - (parseFloat(r.매입가) || 0);
+                const unitPrice = (r.개당단가 === '' || r.개당단가 == null)
+                    ? (toSafeNumber(r.결제액, 0) / qty)
+                    : toSafeNumber(r.개당단가, 0);
+                const fee = unitPrice * qty * 0.1155;
+                const costs = toSafeNumber(r.택배비, 0) + toSafeNumber(r.박스비, 0) +
+                             toSafeNumber(r.사은품비, 0) + toSafeNumber(r.배송비, 0) + toSafeNumber(r.산간추가, 0);
+                r.원가계산 = (unitPrice * qty) - fee - costs;
+                r.순수마진 = (r.원가계산 || 0) - toSafeNumber(r.매입가, 0);
             });
             
             renderOrders();
-            showToast(`재계산 완료 (품번 ${codeCount}건, 매입가 ${priceCount}건)`);
+            updateDashboard();
+            persistMainData();
+            if (showResultToast) {
+                showToast(`재계산 완료 (품번 ${codeCount}건, 매입가 ${priceCount}건)`);
+            }
         }
         
         // 모달
-        function closeModal() { document.getElementById('editModal').classList.remove('active'); }
+        function closeModal() {
+            document.getElementById('editModal').classList.remove('active');
+            document.getElementById('modalSaveBtn').style.display = '';
+        }
         function saveModal() {
             if (currentEditType === 'order') {
-                const r = mainData[currentEditIdx];
+                const sourceRows = currentEditSource === 'return' ? 반품데이터 : (currentEditSource === 'cancel' ? 취소데이터 : mainData);
+                const r = sourceRows[currentEditIdx];
+                if (!r) {
+                    closeModal();
+                    showToast('수정 대상이 없습니다');
+                    return;
+                }
                 r.품번 = document.getElementById('edit_품번').value;
-                r.매입가 = parseFloat(document.getElementById('edit_매입가').value) || 0;
+                r.매입가 = Math.max(0, toSafeNumber(document.getElementById('edit_매입가').value, 0));
                 r.주문상태 = document.getElementById('edit_주문상태').value;
                 r.구매확정일 = document.getElementById('edit_구매확정일').value;
                 
                 // 순수마진 재계산
-                const price = parseFloat(r.개당단가) || parseFloat(r.결제액) || 0;
-                const qty = parseInt(r.주문수량) || 1;
-                const fee = price * qty * 0.1155;
-                const costs = (parseFloat(r.택배비) || 0) + (parseFloat(r.박스비) || 0) + (parseFloat(r.사은품비) || 0);
-                r.원가계산 = (price * qty) - fee - costs;
-                r.순수마진 = (r.원가계산 || 0) - (parseFloat(r.매입가) || 0);
-                
+                const qty = Math.max(1, toSafeInt(r.주문수량, 1));
+                const unitPrice = (r.개당단가 === '' || r.개당단가 == null)
+                    ? (toSafeNumber(r.결제액, 0) / qty)
+                    : toSafeNumber(r.개당단가, 0);
+                const fee = unitPrice * qty * 0.1155;
+                const costs = toSafeNumber(r.택배비, 0) + toSafeNumber(r.박스비, 0) +
+                             toSafeNumber(r.사은품비, 0) + toSafeNumber(r.배송비, 0) + toSafeNumber(r.산간추가, 0);
+                r.원가계산 = (unitPrice * qty) - fee - costs;
+                r.순수마진 = (r.원가계산 || 0) - toSafeNumber(r.매입가, 0);
+
+                const syncResult = rebuildOrderStores();
                 renderOrders();
+                renderReturns();
+                renderCancels();
+                updateDashboard();
+                closeModal();
+                if (syncResult.removedDelivered > 0) {
+                    showToast(`저장됨 (배송완료 ${syncResult.removedDelivered}건 정리)`);
+                } else {
+                    showToast('저장됨');
+                }
+                return;
+            } else if (currentEditType === 'code-individual') {
+                const newCode = String(document.getElementById('edit_individual_code').value || '').trim();
+                if (!newCode) { showToast('품번을 입력하세요'); return; }
+                const {name: tName, opt: tOpt} = currentAssignTarget || {};
+                let count = 0;
+                mainData.forEach(r => {
+                    const rName = getOrderProductText(r) || getProduct(r);
+                    if (rName === tName && (r.옵션 || '') === tOpt) {
+                        r.품번 = newCode;
+                        count++;
+                    }
+                });
+                if (count > 0) persistMainData();
+                recalculateAll(false);
+                renderProductSummary();
+                closeModal();
+                showToast(`품번 수정 완료 (주문 ${count}건 반영)`);
+                return;
             }
             closeModal();
             showToast('저장됨');
@@ -797,9 +2236,14 @@
         dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.style.borderColor = '#51cf66'; });
         dropZone.addEventListener('dragleave', () => dropZone.style.borderColor = '');
         dropZone.addEventListener('drop', e => { e.preventDefault(); dropZone.style.borderColor = ''; handleFile(e.dataTransfer.files[0]); });
+
+        document.querySelectorAll('.table-container').forEach(wrap => {
+            wrap.addEventListener('dragstart', e => e.preventDefault());
+        });
         
         function handleFile(file) {
             if (!file) return;
+            importedFileLabel = `${file.name || '업로드파일'}_${new Date().toISOString().slice(0,19).replace('T',' ')}`;
             const reader = new FileReader();
             reader.onload = e => {
                 const wb = XLSX.read(e.target.result, {type: 'binary'});
@@ -822,7 +2266,10 @@
         
         function importData() {
             if (!importedData) return;
-            
+
+            const sourceLabel = importedFileLabel || ('가져오기_' + new Date().toISOString().slice(0,10));
+            const mappedRows = [];
+
             importedData.forEach(r => {
                 const newRow = {
                     쇼핑몰: r.쇼핑몰 || '쿠팡',
@@ -844,30 +2291,40 @@
                     박스비: /키즈|아동/.test(r.온라인상품명 || '') ? 200 : 400,
                     사은품비: /양말|증정|리유저브백|glooks/i.test(r.온라인상품명 || '') ? 500 : 0,
                     산간추가: 0,
-                    원본파일: '가져오기_' + new Date().toISOString().slice(0,10)
+                    원본파일: sourceLabel
                 };
                 newRow.개당단가 = newRow.결제액 / (newRow.주문수량 || 1);
                 
                 const match = (newRow.온라인상품명 || '').match(/[A-Za-z]{2,3}\d{4,5}-\d{2,3}/);
                 newRow.품번 = match ? match[0] : '';
-                
-                mainData.push(newRow);
+
+                mappedRows.push(newRow);
             });
-            
+
+            const importedCount = mappedRows.length;
+            const syncResult = rebuildOrderStores(mappedRows);
             cancelImport();
-            showToast(importedData.length + '건 가져옴');
+            recalculateAll(false);
+            renderOrders();
+            renderReturns();
+            updateDashboard();
+            showToast(`${importedCount}건 가져옴 (중복치환 ${syncResult.replacedCount}건 / 반품분리 ${syncResult.returnCount}건 / 배송완료정리 ${syncResult.removedDelivered}건)`);
             importedData = null;
         }
         
         function cancelImport() {
             document.getElementById('importPreview').style.display = 'none';
             document.getElementById('fileInput').value = '';
+            importedData = null;
+            importedFileLabel = '';
         }
         
         // 내보내기
         function exportToExcel() {
             const wb = XLSX.utils.book_new();
             XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(mainData), '구매확정일정렬');
+            XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(반품데이터), '반품데이터');
+                        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(취소데이터), '취소재확인');
             XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(품번사전), '품번사전');
             XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(품명만들기), '품명만들기');
             XLSX.writeFile(wb, 'margin_data_' + new Date().toISOString().slice(0,10) + '.xlsx');
@@ -875,9 +2332,12 @@
         
         // 저장
         function saveAllData() {
-            localStorage.setItem('mainData_v2', JSON.stringify(mainData));
-            localStorage.setItem('품번사전_v2', JSON.stringify(품번사전));
-            localStorage.setItem('품명만들기_v2', JSON.stringify(품명만들기));
+                        persistCancelData();
+            persistMainData();
+            persistReturnData();
+            persistDictData();
+            persistNameData();
+            persistDictPendingData();
             showToast('저장완료! (브라우저에 저장됨)');
         }
         
@@ -889,7 +2349,7 @@
         }
         
         // 초기화
-        updateDashboard();
+        recalculateAll(false);
     </script>
 </body>
 </html>
